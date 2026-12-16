@@ -89,6 +89,11 @@ h1{margin:2px 0 0;font-size:28px;line-height:1.1;font-weight:800;letter-spacing:
 .day.sel.today .dd{color:inherit}
 .day.sel .dots i{background:currentColor;opacity:.75}
 
+/* Steps */
+.steps{list-style:none;padding:0;margin:8px 0;counter-reset:st;display:flex;flex-direction:column;gap:10px}
+.steps li{counter-increment:st;position:relative;padding-left:30px;font-size:13.5px;line-height:1.45;color:var(--muted)}
+.steps li::before{content:counter(st);position:absolute;left:0;top:2px;width:21px;height:21px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;font-size:12px;display:grid;place-items:center}
+.step-btn{display:block;width:fit-content;margin-bottom:4px;padding:7px 12px;border-radius:11px;background:var(--chip-active);color:var(--chip-active-text);font-weight:800;text-decoration:none;font-size:13.5px}
 /* Segmented */
 .seg{display:flex;background:var(--bg2);border-radius:14px;padding:4px;margin-top:16px;border:1px solid var(--line)}
 .seg button{flex:1;border:0;background:none;color:var(--muted);font:inherit;font-weight:700;font-size:13.5px;padding:8px;border-radius:10px;cursor:pointer}
@@ -133,6 +138,11 @@ h1{margin:2px 0 0;font-size:28px;line-height:1.1;font-weight:800;letter-spacing:
 .gap{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:12.5px;font-weight:700;margin:-2px 0 -2px 66px}
 .gap::before,.gap::after{content:"";flex:1;height:1px;background:repeating-linear-gradient(90deg,var(--faint) 0 4px,transparent 4px 8px);opacity:.5}
 
+.cd{color:var(--accent)}.cd.soon{color:var(--danger)}
+.next-list{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.next-list h3{margin:0 0 8px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.next-item{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:var(--bg2);margin-top:6px;font-size:14px;cursor:pointer}
+.next-item span{color:var(--muted);font-weight:600}
 .empty{text-align:center;padding:46px 20px;color:var(--muted)}
 .empty .e{font-size:54px;line-height:1}
 .empty b{display:block;color:var(--text);font-size:18px;margin:12px 0 4px}
@@ -197,6 +207,7 @@ h1{margin:2px 0 0;font-size:28px;line-height:1.1;font-weight:800;letter-spacing:
   <div class="seg" role="tablist">
     <button id="vDay" class="on" role="tab">Jour</button>
     <button id="vWeek" role="tab">Semaine</button>
+    <button id="vExam" role="tab">Évals</button>
   </div>
 
   <div class="weekbar">
@@ -347,6 +358,8 @@ function render(){
   $("#title").textContent = sameDay(S.sel, today) ? "Aujourd'hui" : cap(fmtDay(S.sel, { weekday: "long", day: "numeric", month: "long" }));
   $("#vDay").classList.toggle("on", S.view === "day");
   $("#vWeek").classList.toggle("on", S.view === "week");
+  $("#vExam").classList.toggle("on", S.view === "exam");
+  $(".weekbar").style.display = $("#days").style.display = S.view === "exam" ? "none" : "";
 
   // week strip
   const mon = monday(S.sel);
@@ -371,6 +384,7 @@ function render(){
 
   if (!S.events.length && S.loading){ list.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>'; }
   else if (S.view === "day") renderDay(list, S.sel, now);
+  else if (S.view === "exam") renderExams(list, now, today);
   else {
     let any = false;
     for (let i = 0; i < n; i++){
@@ -391,7 +405,24 @@ function render(){
     st.innerHTML = `<span class="dot ${age > 3*36e5 ? "old" : ""}"></span>Mis à jour ${esc(ago(age))}${S.offline ? " · hors ligne" : ""}`;
   } else st.textContent = S.loading ? "Chargement…" : "";
 
-  $("#todayBtn").classList.toggle("show", !(sameDay(S.sel, today) || (S.view==="week" && sameDay(monday(S.sel), monday(today)))));
+  $("#todayBtn").classList.toggle("show", S.view !== "exam" && !(sameDay(S.sel, today) || (S.view==="week" && sameDay(monday(S.sel), monday(today)))));
+}
+
+function renderExams(list, now, today){
+  const ex = S.events.filter(e => e.exam && e.end > now);
+  if (!ex.length){ list.innerHTML = emptyHTML("🎉", "Aucune évaluation prévue", "Rien à l'horizon dans ton emploi du temps."); return; }
+  let lastK = "";
+  for (const e of ex){
+    const d = startOfDay(e.start), k = key(d);
+    if (k !== lastK){
+      lastK = k;
+      const days = Math.round((d - today) / DAY);
+      const s = document.createElement("div"); s.className = "sect";
+      s.innerHTML = `<span>${esc(cap(fmtDay(d,{weekday:"long", day:"numeric", month:"long"})))}</span><span class="cd ${days <= 3 ? "soon" : ""}">${days === 0 ? "aujourd'hui" : days === 1 ? "demain" : "J-" + days}</span>`;
+      list.appendChild(s);
+    }
+    renderEvents(list, [e], now);
+  }
 }
 
 function renderDay(list, d, now){
@@ -472,12 +503,11 @@ function renderHero(now, today){
 
 function renderBanners(now){
   const box = $("#banners"); box.innerHTML = "";
-  const howto = `<details><summary>Comment faire ?</summary><ol>
-      <li>Sur l'ENT, ouvre la vignette <b>Emploi du temps</b> et génère un nouvel abonnement iCal, puis copie le lien.</li>
-      <li>Sur ton PC, dans le dossier de l'app, lance <code>./maj-lien.sh</code> et colle le lien.</li>
-      <li>L'app se met à jour toute seule en 1–2 min.</li></ol></details>`;
+  const howto = `<details><summary>Le réparer depuis ton tel (1 min)</summary>${fixSteps()}</details>`;
   // Rappel du 15 décembre
-  if (now >= new Date(2026,11,15) && now < new Date(2026,11,22) && store.get("dismiss-1215") !== "1"){
+  const stale = S.meta?.fetchedAt && !S.offline && (Date.now() - new Date(S.meta.fetchedAt)) > 6 * 36e5;
+  const fresh1215 = S.meta?.fetchedAt && new Date(S.meta.fetchedAt) >= new Date(2026,11,15);
+  if (!stale && !fresh1215 && now >= new Date(2026,11,15) && now < new Date(2026,11,22) && store.get("dismiss-1215") !== "1"){
     const b = document.createElement("div"); b.className = "banner warn";
     b.innerHTML = `<div>🔑</div><div><b>Nouveau lien iCal à générer</b>Depuis le 15 décembre, l'ancien abonnement PROSE ne marche plus. Régénère-le sur l'ENT.${howto}</div><button class="x" aria-label="Masquer">×</button>`;
     b.querySelector(".x").onclick = () => { store.set("dismiss-1215","1"); render(); };
@@ -505,6 +535,19 @@ function renderBanners(now){
   }
 }
 
+/* Dépôt GitHub déduit de l'adresse (pseudo.github.io/depot/) */
+const REPO = (() => {
+  const m = location.hostname.match(/^([\w-]+)\.github\.io$/), seg = location.pathname.split("/").filter(Boolean)[0];
+  return m && seg ? `${m[1]}/${seg}` : "SendoukM/mon-edt";
+})();
+const ENT_URL = "https://ent.umontpellier.fr/";
+function fixSteps(){
+  return `<ol class="steps">
+    <li><a class="step-btn" href="${ENT_URL}" target="_blank" rel="noopener">🎓 Ouvrir l'ENT</a>Vignette <b>Emploi du temps</b> → générer un abonnement iCal → <b>copier le lien</b>.</li>
+    <li><a class="step-btn" href="https://github.com/${REPO}/settings/secrets/actions/ICAL_URL" target="_blank" rel="noopener">🔑 Coller le nouveau lien</a>Remplace la valeur, puis <b>Update secret</b>.</li>
+    <li><a class="step-btn" href="https://github.com/${REPO}/actions/workflows/edt.yml" target="_blank" rel="noopener">🔄 Lancer la synchro</a><b>Run workflow</b> → <b>Run workflow</b>. 1–2 min plus tard, c'est à jour.</li>
+  </ol>`;
+}
 const emptyHTML = (e, t, s) => `<div class="empty"><div class="e">${e}</div><b>${esc(t)}</b>${esc(s)}</div>`;
 function ago(ms){
   const m = Math.round(ms/6e4);
@@ -537,8 +580,18 @@ function openDetail(e){
       ${e.status ? `<dt>Statut</dt><dd>${esc(e.status)}</dd>` : ""}
       ${e.extra.length ? `<dt>Infos</dt><dd>${esc(e.extra.join(" · "))}</dd>` : ""}
     </dl>
+    ${nextSessions(e)}
     <button class="btn ghost" id="closeS">Fermer</button>`);
   $("#closeS").onclick = closeSheet;
+  document.querySelectorAll(".next-item").forEach(x => x.onclick = () => { S.sel = startOfDay(new Date(+x.dataset.t)); S.view = "day"; store.set("view","day"); closeSheet(); render(); });
+}
+function nextSessions(e){
+  const base = e.title.replace(/\s*[-(].*$/, "").trim();
+  const same = S.events.filter(x => x.title.replace(/\s*[-(].*$/, "").trim() === base && x.start > e.start);
+  if (!same.length) return `<div class="next-list"><h3>Prochaines séances</h3><div class="howto">C'est la dernière séance prévue 🎯</div></div>`;
+  return `<div class="next-list"><h3>Prochaines séances · ${same.length} restante${same.length > 1 ? "s" : ""}</h3>
+    ${same.slice(0,4).map(x => `<div class="next-item" data-t="${+x.start}"><b>${esc(cap(fmtDay(x.start,{weekday:"short", day:"numeric", month:"short"})))} · ${hm(x.start)}</b><span>${esc(x.loc || "")}${x.exam ? " · 📝" : ""}</span></div>`).join("")}
+  </div>`;
 }
 
 let installEvt = null;
@@ -558,9 +611,7 @@ $("#openSettings").onclick = () => {
     </div></div>
     <div class="row">Dernière synchro <span>${S.meta?.fetchedAt ? esc(new Date(S.meta.fetchedAt).toLocaleString("fr-FR",{dateStyle:"short", timeStyle:"short"})) : "—"}</span></div>
     <div class="row">Cours chargés <span>${total} · ${esc(range)}</span></div>
-    <div class="howto" style="margin-top:12px"><b style="color:var(--text)">Le lien iCal a changé ?</b><ol>
-      <li>ENT → vignette <b>Emploi du temps</b> → générer un abonnement iCal → copier le lien.</li>
-      <li>Sur ton PC : <code>./maj-lien.sh</code> dans le dossier de l'app, colle le lien.</li></ol>
+    <div class="howto" style="margin-top:12px"><b style="color:var(--text)">Le lien iCal a changé ?</b>${fixSteps()}
       L'app se resynchronise toute seule toutes les heures (6h–23h).</div>
     ${installEvt ? '<button class="btn" id="installBtn">📲 Installer l\'app</button>' : ""}
     <button class="btn ghost" id="closeS">Fermer</button>`);
@@ -587,6 +638,7 @@ function toast(msg){
 /* ---------- interactions ---------- */
 $("#vDay").onclick = () => { S.view = "day"; store.set("view","day"); render(); };
 $("#vWeek").onclick = () => { S.view = "week"; store.set("view","week"); render(); };
+$("#vExam").onclick = () => { S.view = "exam"; store.set("view","exam"); render(); };
 $("#prevW").onclick = () => { S.sel = addDays(S.sel, -7); render(); };
 $("#nextW").onclick = () => { S.sel = addDays(S.sel, 7); render(); };
 $("#todayBtn").onclick = () => { S.sel = startOfDay(new Date()); render(); window.scrollTo({top:0, behavior:"smooth"}); };

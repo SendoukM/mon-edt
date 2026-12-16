@@ -9,7 +9,8 @@ Une app mobile (PWA) pour consulter l'emploi du temps PROSE sans passer par l'EN
 
 ## Quand le lien iCal change
 1. ENT → vignette Emploi du temps → générer un nouvel abonnement iCal → copier le lien.
-2. `./maj-lien.sh` puis coller le lien.
+2. Dans l'app : Réglages → « Le lien iCal a changé ? » → suivre les 3 boutons (tout se fait depuis le téléphone).
+   Ou sur PC : `./maj-lien.sh` puis coller le lien.
 
 Si la synchro échoue (lien expiré), GitHub t'envoie un e-mail et l'app affiche un bandeau orange.
 
